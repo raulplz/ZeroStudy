@@ -4,16 +4,23 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+/// Carpeta personal: `HOME` (Linux/macOS) o `USERPROFILE` (Windows).
+pub fn home() -> PathBuf {
+    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
 }
 
-fn xdg(var: &str, relativo: &str) -> PathBuf {
+/// Variable de entorno con una ruta absoluta, o `home()/relativo`.
+fn base(var: &str, relativo: &str) -> PathBuf {
     std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home().join(relativo))
 }
 
+/// Linux: `$XDG_CONFIG_HOME` o `~/.config`. Windows: `%APPDATA%` (Roaming).
 pub fn config_dir() -> PathBuf {
-    xdg("XDG_CONFIG_HOME", ".config")
+    if cfg!(windows) {
+        base("APPDATA", "AppData/Roaming")
+    } else {
+        base("XDG_CONFIG_HOME", ".config")
+    }
 }
 pub fn config() -> PathBuf {
     config_dir().join("zerostudy/config.json")
@@ -23,7 +30,9 @@ pub fn plantilla() -> PathBuf {
     config_dir().join("zerostudy/plantilla.json")
 }
 pub fn datos() -> PathBuf {
-    xdg("XDG_DATA_HOME", ".local/share").join("zerostudy")
+    // Linux: `$XDG_DATA_HOME` o `~/.local/share`. Windows: `%LOCALAPPDATA%`.
+    let raiz = if cfg!(windows) { base("LOCALAPPDATA", "AppData/Local") } else { base("XDG_DATA_HOME", ".local/share") };
+    raiz.join("zerostudy")
 }
 pub fn progreso() -> PathBuf {
     datos().join("progreso")

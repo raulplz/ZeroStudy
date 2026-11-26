@@ -28,8 +28,11 @@ struct Entrada {
 
 /// Token de GitHub: el de `gh` (ya iniciado sesión) o `GH_TOKEN` / `GITHUB_TOKEN`.
 fn token() -> Option<String> {
-    let de_gh =
-        Command::new("gh").args(["auth", "token"]).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+    let mut gh = Command::new("gh");
+    gh.args(["auth", "token"]);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut gh, 0x0800_0000); // CREATE_NO_WINDOW: sin consola parpadeando
+    let de_gh = gh.output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
     de_gh.filter(|t| !t.is_empty()).or_else(|| ["GH_TOKEN", "GITHUB_TOKEN"].iter().find_map(|v| std::env::var(v).ok()).filter(|t| !t.is_empty()))
 }
 
@@ -332,6 +335,9 @@ mod tests {
         // SAFETY: los tests de este módulo se serializan con el cerrojo.
         unsafe {
             std::env::set_var("HOME", &dir);
+            std::env::set_var("USERPROFILE", &dir);
+            std::env::set_var("APPDATA", dir.join("c"));
+            std::env::set_var("LOCALAPPDATA", dir.join("d"));
             std::env::set_var("XDG_CONFIG_HOME", dir.join("c"));
             std::env::set_var("XDG_DATA_HOME", dir.join("d"));
             std::env::set_var("PATH", "");

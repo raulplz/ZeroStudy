@@ -42,6 +42,20 @@ Pruebas de la PWA en navegador (Chromium y WebKit, escritorio y móvil 390×844,
 
 Para desarrollar la interfaz sin Tauri: `cd crates/ui && trunk serve` y abre <http://localhost:1420>.
 
+### Windows
+
+La app de escritorio también compila para Windows 10/11 (usa WebView2, que ya viene instalado). Hay dos caminos:
+
+- **Instalador:** el workflow [Windows](.github/workflows/windows.yml) compila la app y un instalador `ZeroStudy_*_x64-setup.exe` (por usuario, sin permisos de administrador; crea acceso en el menú Inicio y desinstalador)
+  y los deja como artefacto (*Actions → Windows → zerostudy-windows*; se lanza a mano o al subir una etiqueta `v*`).
+- **Compilarlo tú:** instala [Rust](https://rustup.rs) (toolchain MSVC con las *Build Tools de Visual Studio*), y luego los mismos pasos de arriba
+  (`cargo install trunk cargo-tauri --locked`, `cargo tauri build --no-bundle` dentro de `src-tauri`; el resultado queda en `target\release\zerostudy.exe`).
+- **Sin instalar nada:** la PWA funciona en Edge o Chrome (*Instalar como aplicación*) con el repo y el token fino, pero no lee la carpeta de apuntes.
+
+En Windows la configuración va en `%APPDATA%\zerostudy\config.json` y el progreso en `%LOCALAPPDATA%\zerostudy\`. Los saltos de línea CRLF de tus notas se
+normalizan al leerlas, así que una bóveda editada en Windows genera las mismas tarjetas (y los mismos identificadores) que en Linux. Para sincronizar necesitas
+[GitHub CLI](https://cli.github.com) con sesión iniciada (`gh auth login`) o la variable `GH_TOKEN`. Sin ZeroLayer usa el tema Frost por defecto.
+
 ## Primer uso
 
 Al abrirla por primera vez, un asistente de tres pasos pregunta dónde están tus apuntes, qué asignaturas son
@@ -53,7 +67,7 @@ mejor encajan con tu material). Todo se puede cambiar luego en **Ajustes**.
   rellena el asistente con sus valores. La plantilla vive fuera del repo.
 - Cada subcarpeta de la carpeta de apuntes es una asignatura o tema. Una pregunta es un callout `> [!question]-`.
 - ZeroStudy solo escribe en tu carpeta la nota `00 - Progreso de repaso.md`.
-- Configuración: `~/.config/zerostudy/config.json`. Progreso: `~/.local/share/zerostudy/progreso/<dispositivo>.json`.
+- Configuración: `~/.config/zerostudy/config.json`. Progreso: `~/.local/share/zerostudy/progreso/<dispositivo>.json` (rutas de Windows en la sección anterior).
 - El tema se toma de `~/.config/zerolayer/theme.json` (ZeroLayer) y cambia en vivo.
 - `zerostudy --repaso` abre directamente el repaso (o enfoca la ventana si ya está abierta).
 - `~/.local/share/zerostudy/widget.json` resume pendientes, racha, dominio y próximo plazo para un widget del escritorio.

@@ -94,11 +94,18 @@ pub fn detectar(raiz: &Path) -> Vec<Asignatura> {
         .collect()
 }
 
+/// Lee una nota normalizando saltos de línea: una bóveda editada en Windows (CRLF) da el mismo
+/// contenido, y por tanto los mismos identificadores, que en Linux.
+fn leer_nota(ruta: &Path) -> io::Result<String> {
+    let t = fs::read_to_string(ruta)?;
+    Ok(if t.contains('\r') { t.replace("\r\n", "\n") } else { t })
+}
+
 pub fn preguntas_de(raiz: &Path, nota: &Path, unidad: &str) -> io::Result<Vec<Pregunta>> {
-    let texto = fs::read_to_string(nota)?;
+    let texto = leer_nota(nota)?;
     let lineas: Vec<&str> = texto.lines().collect();
     let nombre = stem(nota);
-    let ruta = nota.strip_prefix(raiz).unwrap_or(nota).to_string_lossy().into_owned();
+    let ruta = nota.strip_prefix(raiz).unwrap_or(nota).to_string_lossy().replace('\\', "/");
     let sesion = re_sesion().captures(&nombre).and_then(|c| c[1].parse().ok());
     let test = nombre.to_lowercase().contains("preparación del test") || nombre.to_lowercase().contains("test");
     let (mut salida, mut seccion, mut i) = (Vec::new(), String::new(), 0);
@@ -159,7 +166,7 @@ fn sesiones_de(raiz: &Path, carpeta: &Path) -> Vec<Sesion> {
         .filter_map(|nota| {
             let nombre = stem(nota);
             let n: u32 = re_sesion().captures(&nombre).filter(|_| nombre.to_lowercase().contains("ses"))?[1].parse().ok()?;
-            let texto = fs::read_to_string(nota).ok()?;
+            let texto = leer_nota(nota).ok()?;
             let mut tema = frontmatter(&texto, "tema").unwrap_or_default();
             if tema.is_empty() {
                 if let Some(h1) = texto.lines().find_map(|l| l.strip_prefix("# ")) {
@@ -191,7 +198,7 @@ fn sesiones_de(raiz: &Path, carpeta: &Path) -> Vec<Sesion> {
 }
 
 pub fn plazos(raiz: &Path, nota: &str) -> Vec<Plazo> {
-    let Ok(texto) = fs::read_to_string(raiz.join(nota)) else { return Vec::new() };
+    let Ok(texto) = leer_nota(&raiz.join(nota)) else { return Vec::new() };
     let fecha = Regex::new(r"(?i)^(\d{4}-\d{2}-\d{2}|sin fecha)$").unwrap();
     let enlace = Regex::new(r"\[\[([^\]|#]+)").unwrap();
     texto
@@ -258,7 +265,7 @@ pub fn leer(cfg: &Config, ahora: &str) -> io::Result<Contenido> {
         let (mut codigo, mut adjuntos) = (0u32, 0u32);
         for n in &notas {
             preguntas.extend(preguntas_de(&raiz, n, &a.id)?);
-            codigo += fs::read_to_string(n).map(|t| t.matches("\n```").count() as u32 / 2).unwrap_or(0);
+            codigo += leer_nota(n).map(|t| t.matches("\n```").count() as u32 / 2).unwrap_or(0);
         }
         for e in fs::read_dir(&carpeta).into_iter().flatten().flatten() {
             let ext = e.path().extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -325,5 +332,25 @@ mod tests {
         let t = c.preguntas.iter().find(|p| p.test).unwrap();
         assert!(crate::opciones::es_test(&t.opciones, &t.respuesta));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn bóveda_con_saltos_windows_da_lo_mismo_que_con_saltos_linux() {
+        let leer_con = |nombre: &str, eol: &str| {
+            let dir = std::env::temp_dir().join(format!("zerostudy-eol-{nombre}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(dir.join("Rust")).unwrap();
+            let nota = ["---", "tema: Préstamos", "---", "# Ownership", "", "## Préstamos", "", "> [!question]- ¿Qué es un préstamo?", "> Una referencia.", ""]
+                .join(eol);
+            fs::write(dir.join("Rust/Tema 1 - Ownership.md"), nota).unwrap();
+            let cfg = Config { boveda: dir.to_string_lossy().into(), plazos: String::new(), ..Config::default() };
+            let c = leer(&cfg, "2026-11-17T12:00").unwrap();
+            fs::remove_dir_all(&dir).unwrap();
+            c.preguntas.into_iter().map(|p| (p.id, p.pregunta, p.respuesta, p.ruta)).collect::<Vec<_>>()
+        };
+        let (lf, crlf) = (leer_con("lf", "\n"), leer_con("crlf", "\r\n"));
+        assert_eq!(lf.len(), 1);
+        assert_eq!(lf, crlf);
+        assert!(!crlf[0].3.contains('\\'));
     }
 }

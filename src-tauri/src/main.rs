@@ -56,7 +56,7 @@ struct Sincronizado {
 }
 
 fn home_dir() -> std::path::PathBuf {
-    std::env::var_os("HOME").map(Into::into).unwrap_or_default()
+    rutas::home()
 }
 
 fn ahora() -> String {
