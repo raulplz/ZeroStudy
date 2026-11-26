@@ -59,7 +59,7 @@ mod tests {
     fn encuentra_boveda_en_documents() {
         let h = tmp("doc");
         fs::create_dir_all(h.join("Documents/Uni/.obsidian")).unwrap();
-        assert_eq!(sugerir_boveda(&h), Some(h.join("Documents/Uni").to_string_lossy().into_owned()));
+        assert_eq!(sugerir_boveda(&h), Some(h.join("Documents").join("Uni").to_string_lossy().into_owned()));
         let _ = fs::remove_dir_all(h);
     }
 
@@ -69,7 +69,7 @@ mod tests {
         fs::create_dir_all(h.join("Work/PROYECTOS/app/.obsidian")).unwrap();
         assert_eq!(sugerir_boveda(&h), None, "fuera de NOTAS no cuenta");
         fs::create_dir_all(h.join("Work/UNI/NOTAS/Mi boveda/.obsidian")).unwrap();
-        assert_eq!(sugerir_boveda(&h), Some(h.join("Work/UNI/NOTAS/Mi boveda").to_string_lossy().into_owned()));
+        assert_eq!(sugerir_boveda(&h), Some(h.join("Work").join("UNI").join("NOTAS").join("Mi boveda").to_string_lossy().into_owned()));
         let _ = fs::remove_dir_all(h);
     }
 
